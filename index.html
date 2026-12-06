@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoRA vs QLoRA</title>
+<meta name="description" content="Side-by-side comparison of two fine-tuned home-health assistants: LoRA and QLoRA.">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='15' cy='20' r='11' fill='%230b7a86' fill-opacity='.25' stroke='%230b7a86' stroke-width='2.5'/%3E%3Ccircle cx='25' cy='20' r='11' fill='%236a4cd6' fill-opacity='.25' stroke='%236a4cd6' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f2f4f8;
+    --panel: #ffffff;
+    --ink: #141a26;
+    --muted: #5a6578;
+    --line: #dde2ea;
+    --lora: #0b7a86;
+    --lora-soft: #e3f3f5;
+    --qlora: #6a4cd6;
+    --qlora-soft: #ece8fb;
+    --danger: #b3261e;
+    --sans: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --gutter: max(24px, calc((100vw - 1240px) / 2));
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.5;
+    display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* ---------- Top bar ---------- */
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px 32px;
+    padding: 16px var(--gutter);
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .mark { width: 42px; height: 42px; flex: none; }
+  .top h1 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  .top p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+
+  .conn {
+    flex: 1 1 400px;
+    max-width: 540px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 4px 4px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .field:focus-within {
+    border-color: var(--ink);
+    box-shadow: 0 0 0 3px rgba(20, 26, 38, .08);
+  }
+  .field input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ink);
+    padding: 8px 0;
+  }
+  .field input::placeholder { color: #8a94a5; }
+  .state { display: flex; align-items: center; gap: 9px; min-height: 20px; padding-left: 2px; }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%; flex: none;
+    background: #aab3bf; box-shadow: 0 0 0 3px rgba(170, 179, 191, .25);
+    transition: background .2s, box-shadow .2s;
+  }
+  .dot.ok { background: #2e9e5b; box-shadow: 0 0 0 3px rgba(46, 158, 91, .2); }
+  .dot.bad { background: var(--danger); box-shadow: 0 0 0 3px rgba(179, 38, 30, .16); }
+  .status { font-size: 13px; color: var(--muted); flex: 1; }
+
+  button {
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: 8px;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: #fff;
+    padding: 9px 18px;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  button:hover:not(:disabled) { background: #2b3548; border-color: #2b3548; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+  button.ghost:hover:not(:disabled) { background: var(--bg); border-color: var(--ink); color: var(--ink); }
+
+  /* ---------- Column headers ---------- */
+  .heads {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 0 calc(var(--gutter) - 24px);
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+  .head {
+    padding: 16px 24px 15px;
+    border-top: 3px solid var(--c);
+    background: color-mix(in srgb, var(--c) 4%, #fff);
+  }
+  .head + .head { border-left: 1px solid var(--line); }
+  .head.lora { --c: var(--lora); --c-soft: var(--lora-soft); }
+  .head.qlora { --c: var(--qlora); --c-soft: var(--qlora-soft); }
+  .head h2 { margin: 0; font-family: var(--serif); font-size: 20px; font-weight: 600; letter-spacing: -0.01em; color: var(--c); }
+  .head .base { margin: 3px 0 8px; font-size: 14px; font-weight: 500; }
+  .head .spec {
+    margin: 0;
+    width: fit-content;
+    max-width: 100%;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: var(--c-soft);
+    color: var(--c);
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+
+  /* ---------- Thread ---------- */
+  .thread {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px var(--gutter) 12px;
+    background: linear-gradient(90deg,
+      color-mix(in srgb, var(--lora) 4.5%, var(--bg)) 50%,
+      color-mix(in srgb, var(--qlora) 4.5%, var(--bg)) 50%);
+    scrollbar-width: thin;
+    scrollbar-color: #c3cad6 transparent;
+  }
+  .empty {
+    max-width: 50ch;
+    margin: 7vh auto 0;
+    text-align: center;
+    color: var(--muted);
+    padding: 26px 30px 28px;
+    background: rgba(255, 255, 255, .85);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: 0 18px 40px -26px rgba(20, 26, 38, .35);
+  }
+  .empty::before {
+    content: "";
+    display: block;
+    width: 64px; height: 64px;
+    margin: 0 auto 14px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='24' cy='32' r='17' fill='%230b7a86' fill-opacity='.14' stroke='%230b7a86' stroke-width='2.5'/%3E%3Ccircle cx='40' cy='32' r='17' fill='%236a4cd6' fill-opacity='.14' stroke='%236a4cd6' stroke-width='2.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  .empty strong { color: var(--ink); display: block; font-family: var(--serif); font-size: 21px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 8px; }
+
+  .turn { margin-bottom: 30px; }
+  .ask {
+    display: inline-block;
+    max-width: min(100%, 70ch);
+    background: var(--ink);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 16px 16px 16px 4px;
+    margin-bottom: 12px;
+    white-space: pre-wrap;
+    box-shadow: 0 10px 22px -14px rgba(20, 26, 38, .6);
+  }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .cell {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--c);
+    border-radius: 10px;
+    padding: 18px 20px 14px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    box-shadow: 0 1px 2px rgba(20, 26, 38, .04),
+                0 14px 28px -20px color-mix(in srgb, var(--c) 55%, transparent);
+  }
+  .cell.lora { --c: var(--lora); --c-soft: var(--lora-soft); }
+  .cell.qlora { --c: var(--qlora); --c-soft: var(--qlora-soft); }
+  .cell .tag {
+    width: fit-content;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--c-soft);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--c);
+    margin-bottom: 10px;
+    display: none;                 /* shown only when columns stack on narrow screens */
+  }
+  .reply {
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    flex: 1;
+  }
+  .reply.wait { color: var(--muted); font-family: var(--sans); font-size: 14px; }
+  .reply.err { color: var(--danger); font-family: var(--sans); font-size: 14px; }
+
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .stats b { color: var(--c); font-weight: 700; }
+
+  /* ---------- Composer ---------- */
+  .composer {
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    padding: 14px var(--gutter) 16px;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip {
+    background: #fff;
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 5px 13px;
+    font-size: 13px;
+    font-weight: 400;
+  }
+  .chip:hover:not(:disabled) { background: var(--bg); border-color: #b7c0cd; color: var(--ink); }
+  .row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    padding: 6px 6px 6px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fff;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .row:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(20, 26, 38, .08); }
+  textarea {
+    flex: 1;
+    font: inherit;
+    resize: none;
+    min-height: 40px;
+    max-height: 140px;
+    padding: 9px 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ink);
+  }
+  textarea::placeholder { color: #8a94a5; }
+  .row button { padding: 10px 20px; }
+
+  .opts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 28px;
+    margin-top: 14px;
+    font-size: 13px;
+    color: var(--muted);
+    align-items: center;
+  }
+  .opts label { display: flex; align-items: center; gap: 10px; }
+  .opts output { color: var(--ink); font-weight: 700; min-width: 2.6em; font-variant-numeric: tabular-nums; }
+  .opts .spacer { margin-left: auto; padding: 6px 14px; font-size: 13px; }
+
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 130px; height: 20px; background: transparent; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--line); }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px;
+    border-radius: 50%; background: var(--ink); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--ink);
+  }
+  input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line); }
+  input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--ink); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--ink); }
+
+  @media (max-width: 760px) {
+    .top { padding: 14px 16px; }
+    .top h1 { font-size: 22px; }
+    .conn { max-width: none; flex-basis: 100%; }
+    .heads { display: none; }
+    .thread { padding: 16px; background: var(--bg); }
+    .answers { grid-template-columns: 1fr; }
+    .cell .tag { display: block; }
+    .composer { padding: 12px 16px 14px; }
+    .opts .spacer { margin-left: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .turn { animation: rise .35s ease-out; }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .reply.wait::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: currentColor; animation: pulse 1s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="15" cy="20" r="11" fill="#0b7a86" fill-opacity=".18" stroke="#0b7a86" stroke-width="2.5"/>
+      <circle cx="25" cy="20" r="11" fill="#6a4cd6" fill-opacity=".18" stroke="#6a4cd6" stroke-width="2.5"/>
+    </svg>
+    <div>
+      <h1>LoRA vs QLoRA</h1>
+      <p>One question, two fine-tuned home-health assistants, answered side by side.</p>
+    </div>
+  </div>
+  <div class="conn">
+    <div class="field">
+      <input id="url" type="url" placeholder="Paste the ngrok URL printed by Colab" aria-label="Server URL" autocomplete="off" spellcheck="false">
+      <button id="connect" type="button">Connect</button>
+    </div>
+    <div class="state">
+      <span id="dot" class="dot" aria-hidden="true"></span>
+      <span id="status" class="status" role="status" aria-live="polite">Not connected</span>
+    </div>
+  </div>
+</header>
+
+<div class="heads" aria-hidden="false">
+  <div class="head lora">
+    <h2>LoRA</h2>
+    <p class="base" id="lora-base">Qwen/Qwen2.5-3B-Instruct</p>
+    <p class="spec" id="lora-spec">bf16, full-precision base weights</p>
+  </div>
+  <div class="head qlora">
+    <h2>QLoRA</h2>
+    <p class="base" id="qlora-base">deepseek-ai/DeepSeek-R1-Distill-Qwen-7B</p>
+    <p class="spec" id="qlora-spec">4-bit NF4 base weights</p>
+  </div>
+</div>
+
+<main class="thread" id="thread" aria-live="polite">
+  <div class="empty" id="empty">
+    <strong>Connect to your Colab server first</strong>
+    Run the last cell of the notebook, paste the URL it prints above, and press Connect. Then ask a question or pick one below.
+  </div>
+</main>
+
+<section class="composer">
+  <div class="chips" id="chips"></div>
+  <div class="row">
+    <textarea id="msg" rows="1" placeholder="Ask a home-health question, for example: I have a sore throat, what can I do?" aria-label="Your question"></textarea>
+    <button id="send" type="button" disabled>Ask both</button>
+  </div>
+  <div class="opts">
+    <label for="maxtok">Max reply length
+      <input id="maxtok" type="range" min="50" max="400" step="10" value="200">
+      <output id="maxtok-out">200</output> tokens
+    </label>
+    <label for="temp">Temperature
+      <input id="temp" type="range" min="0" max="1.2" step="0.1" value="0.7">
+      <output id="temp-out">0.7</output>
+    </label>
+    <button id="clear" type="button" class="ghost spacer">Clear thread</button>
+  </div>
+</section>
+
+<script>
+(function () {
+  var MODELS = [
+    { key: "lora",  name: "LoRA"  },
+    { key: "qlora", name: "QLoRA" }
+  ];
+  var SAMPLES = [
+    "What should I do if I have a mild fever?",
+    "My child has a wet cough, what can help?",
+    "I have a pounding headache, any home remedies?",
+    "How do I deal with a sore throat at home?",
+    "What can I do about mild constipation?",
+    "Is it normal to feel very tired with a cold?"
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var urlInput = $("url"), connectBtn = $("connect"), dot = $("dot"), statusEl = $("status");
+  var thread = $("thread"), emptyEl = $("empty"), msg = $("msg"), sendBtn = $("send");
+  var maxtok = $("maxtok"), temp = $("temp");
+
+  var apiUrl = "";
+  var connected = false;
+  var busy = false;
+
+  /* ---------- helpers ---------- */
+  function headers() {
+    return { "Content-Type": "application/json", "ngrok-skip-browser-warning": "1" };
+  }
+  function cleanUrl(v) { return v.trim().replace(/\/+$/, ""); }
+  function setStatus(text, state) {
+    statusEl.textContent = text;
+    dot.className = "dot" + (state ? " " + state : "");
+  }
+  function updateSend() { sendBtn.disabled = !connected || busy || !msg.value.trim(); }
+  function setChipsDisabled() {
+    var chips = document.querySelectorAll(".chip");
+    for (var i = 0; i < chips.length; i++) chips[i].disabled = !connected || busy;
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+
+  /* ---------- saved URL (works even if storage is blocked) ---------- */
+  try {
+    var saved = localStorage.getItem("lora-qlora-url");
+    if (saved) urlInput.value = saved;
+  } catch (e) {}
+
+  /* ---------- sample chips ---------- */
+  SAMPLES.forEach(function (q) {
+    var b = el("button", "chip", q);
+    b.type = "button";
+    b.disabled = true;
+    b.addEventListener("click", function () { msg.value = q; autosize(); send(); });
+    $("chips").appendChild(b);
+  });
+
+  /* ---------- sliders ---------- */
+  maxtok.addEventListener("input", function () { $("maxtok-out").textContent = maxtok.value; });
+  temp.addEventListener("input", function () { $("temp-out").textContent = Number(temp.value).toFixed(1); });
+
+  /* ---------- connect ---------- */
+  function fetchHealth(url, withHeaders) {
+    return fetch(url + "/health", withHeaders ? { headers: headers() } : {})
+      .then(function (r) {
+        var type = r.headers.get("content-type") || "";
+        if (!r.ok) throw new Error("status " + r.status);
+        if (type.indexOf("json") === -1) throw new Error("html");
+        return r.json();
+      });
+  }
+
+  function explain(err, url) {
+    var m = err && err.message ? err.message : "";
+    if (m === "html") {
+      return "The URL returned an ngrok web page instead of your server. Open " + url + "/health in a new tab, click Visit Site, then press Connect again.";
+    }
+    if (m.indexOf("status ") === 0) {
+      return "The tunnel is open but the Flask server answered with " + m + ". Re-run the last Colab cell and use the new URL.";
+    }
+    return "The browser could not reach " + url + ". Open " + url + "/health in a new tab. If it does not show JSON, re-run the last Colab cell and use the new URL.";
+  }
+
+  function connect() {
+    var url = cleanUrl(urlInput.value);
+    if (!url) { setStatus("Paste the URL from Colab first", "bad"); return; }
+    setStatus("Connecting...", "");
+    connectBtn.disabled = true;
+
+    fetchHealth(url, true)
+      .catch(function (err) {
+        // A network or CORS failure: retry as a plain request with no custom headers
+        var m = err && err.message ? err.message : "";
+        if (m === "html" || m.indexOf("status ") === 0) throw err;
+        return fetchHealth(url, false);
+      })
+      .then(function (data) {
+        apiUrl = url;
+        connected = true;
+        try { localStorage.setItem("lora-qlora-url", url); } catch (e) {}
+        MODELS.forEach(function (m) {
+          var info = data.models && data.models[m.key];
+          if (!info) return;
+          $(m.key + "-base").textContent = info.base;
+          $(m.key + "-spec").textContent = info.quant + (info.memory_gb ? ", " + info.memory_gb + " GB in memory" : "");
+        });
+        setStatus("Connected", "ok");
+        if (emptyEl) emptyEl.querySelector("strong").textContent = "Ask a question";
+        if (emptyEl) emptyEl.lastChild.textContent = "Both models receive exactly the same prompt, system message and settings. Pick a suggestion below or type your own.";
+      })
+      .catch(function (err) {
+        connected = false;
+        setStatus(explain(err, url), "bad");
+      })
+      .then(function () {
+        connectBtn.disabled = false;
+        updateSend();
+        setChipsDisabled();
+      });
+  }
+  connectBtn.addEventListener("click", connect);
+  urlInput.addEventListener("keydown", function (e) { if (e.key === "Enter") connect(); });
+
+  /* ---------- send ---------- */
+  function buildCell(m) {
+    var cell = el("div", "cell " + m.key);
+    cell.appendChild(el("div", "tag", m.name));
+    var reply = el("div", "reply wait", "Generating");
+    var stats = el("div", "stats");
+    stats.hidden = true;
+    cell.appendChild(reply);
+    cell.appendChild(stats);
+    return { root: cell, reply: reply, stats: stats };
+  }
+
+  function addStat(container, value, label) {
+    var s = el("span");
+    var b = el("b", "", value);
+    s.appendChild(b);
+    s.appendChild(document.createTextNode(" " + label));
+    container.appendChild(s);
+  }
+
+  function ask(m, cell, text) {
+    var started = Date.now();
+    var ticker = setInterval(function () {
+      cell.reply.textContent = "Generating, " + Math.round((Date.now() - started) / 1000) + " s";
+    }, 1000);
+
+    return fetch(apiUrl + "/chat", {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({
+        model: m.key,
+        message: text,
+        max_new_tokens: Number(maxtok.value),
+        temperature: Number(temp.value)
+      })
+    })
+      .then(function (r) {
+        return r.json().then(function (j) {
+          if (!r.ok) throw new Error(j.error || ("Status " + r.status));
+          return j;
+        });
+      })
+      .then(function (j) {
+        clearInterval(ticker);
+        cell.reply.className = "reply";
+        cell.reply.textContent = j.reply || "(empty reply)";
+        cell.stats.hidden = false;
+        addStat(cell.stats, j.seconds + " s", "to generate");
+        addStat(cell.stats, String(j.new_tokens), "tokens");
+        if (j.tokens_per_sec) addStat(cell.stats, String(j.tokens_per_sec), "tokens per second");
+      })
+      .catch(function (err) {
+        clearInterval(ticker);
+        cell.reply.className = "reply err";
+        cell.reply.textContent = "This model did not answer: " + err.message +
+          ". Check that the Colab cell is still running, then try again.";
+      });
+  }
+
+  function send() {
+    var text = msg.value.trim();
+    if (!connected || busy || !text) return;
+    busy = true;
+    updateSend();
+    setChipsDisabled();
+    if (emptyEl && emptyEl.parentNode) emptyEl.parentNode.removeChild(emptyEl);
+
+    var turn = el("div", "turn");
+    turn.appendChild(el("div", "ask", text));
+    var answers = el("div", "answers");
+    var jobs = MODELS.map(function (m) {
+      var c = buildCell(m);
+      answers.appendChild(c.root);
+      return ask(m, c, text);
+    });
+    turn.appendChild(answers);
+    thread.appendChild(turn);
+    thread.scrollTop = thread.scrollHeight;
+
+    msg.value = "";
+    autosize();
+
+    // Both models run at the same time; each side fills in as soon as it finishes.
+    Promise.all(jobs).then(function () {
+      busy = false;
+      updateSend();
+      setChipsDisabled();
+      thread.scrollTop = thread.scrollHeight;
+      msg.focus();
+    });
+  }
+
+  sendBtn.addEventListener("click", send);
+  msg.addEventListener("input", function () { autosize(); updateSend(); });
+  msg.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+  function autosize() {
+    msg.style.height = "auto";
+    msg.style.height = Math.min(msg.scrollHeight, 140) + "px";
+  }
+
+  $("clear").addEventListener("click", function () {
+    thread.innerHTML = "";
+    if (connected) {
+      var e = el("div", "empty");
+      e.appendChild(el("strong", "", "Thread cleared"));
+      e.appendChild(document.createTextNode("Ask another question to compare the two models."));
+      thread.appendChild(e);
+      emptyEl = e;
+    }
+  });
+})();
+</script>
+</body>
+</html>
