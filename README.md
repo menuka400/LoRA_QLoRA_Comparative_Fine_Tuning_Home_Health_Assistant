@@ -134,7 +134,7 @@ Early stopping was configured for the QLoRA run as a safeguard; with only 93 tot
 | Training time (Colab free T4) | ~50 minutes | ~1 hour 45 minutes |
 | Trainable parameters | 29.9M (0.96% of 3.1B) | 40.4M (0.53% of 7.66B) |
 
-![Detailed results: LoRA vs QLoRA training metrics](assets/detail_report.jpg)
+![Detailed results: LoRA vs QLoRA training metrics](assets/detail%20report.jpg)
 
 **Interpretation:** The LoRA run on the smaller, full-precision model achieved lower loss and higher token accuracy, and trained roughly 2x faster. This reflects a real, expected trade-off: QLoRA's 4-bit quantization introduces some precision loss, and the 7B reasoning model had a larger behavioral gap to close (see below) — but QLoRA is what made fine-tuning a 7B model possible on free-tier hardware at all, which the LoRA approach could not do at that model size.
 
