@@ -1,6 +1,14 @@
 # MedGuide-FT: LoRA vs QLoRA Comparative Fine-Tuning — Home Health Assistant
 
+<!-- VIDEO THUMBNAIL (add later): replace the line below with your thumbnail image and video link
+[![Watch the demo video](assets/video_thumbnail.jpg)](YOUR_VIDEO_LINK_HERE)
+-->
+
 A comparative fine-tuning project demonstrating **LoRA** and **QLoRA** on two different open-source LLMs, applied to a synthetically generated home-health Q&A dataset. Dataset generation runs **locally** via Groq's API; fine-tuning, the before/after evaluation, and the live demo server run on **Google Colab's free tier (T4 GPU)**. A browser-based **side-by-side chat UI** (`index.html`) lets you ask both fine-tuned models the same question and compare answers live.
+
+## How it works
+
+![How it works: LoRA vs QLoRA fine-tuning flow chart](assets/Flow_Chart.jpg)
 
 ## What this project demonstrates
 
@@ -22,6 +30,10 @@ A comparative fine-tuning project demonstrating **LoRA** and **QLoRA** on two di
 │                                 # and the demo server cell, as separate
 │                                 # sections within one notebook
 ├── index.html                   # Side-by-side chat UI (open in any browser)
+├── assets/
+│   ├── Flow_Chart.jpg           # Pipeline overview graphic
+│   ├── detail_report.jpg        # LoRA vs QLoRA results graphic
+│   └── outputs.jpg              # Before/after answers graphic
 ├── dataset/
 │   ├── raw_all.jsonl             # All generated Q&A pairs (flat format, for review)
 │   ├── train.jsonl               # Training split (chat-message format)
@@ -112,16 +124,20 @@ Early stopping was configured for the QLoRA run as a safeguard; with only 93 tot
 |---|---|---|
 | Final training loss | 0.448 | 0.679 |
 | Final validation loss | 0.528 | 0.788 |
-| Mean token accuracy | **83.8%** | 79.7% |
+| Mean token accuracy | **83.7%** | 79.7% |
 | Total training steps | 93 | 93 |
 | Training time (Colab free T4) | ~50 minutes | ~1 hour 45 minutes |
 | Trainable parameters | 29.9M (0.96% of 3.1B) | 40.4M (0.53% of 7.66B) |
+
+![Detailed results: LoRA vs QLoRA training metrics](assets/detail_report.jpg)
 
 **Interpretation:** The LoRA run on the smaller, full-precision model achieved lower loss and higher token accuracy, and trained roughly 2x faster. This reflects a real, expected trade-off: QLoRA's 4-bit quantization introduces some precision loss, and the 7B reasoning model had a larger behavioral gap to close (see below) — but QLoRA is what made fine-tuning a 7B model possible on free-tier hardware at all, which the LoRA approach could not do at that model size.
 
 ### Before / after: qualitative comparison
 
 The most informative result isn't the loss numbers — it's what visibly changed in the model's actual answers.
+
+![Before and after: base model vs fine-tuned answers for LoRA and QLoRA](assets/outputs.jpg)
 
 #### LoRA (Qwen2.5-3B): style and safety-compliance shift
 
