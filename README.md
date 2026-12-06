@@ -303,7 +303,7 @@ If you'd rather use a different path, update the `DATA_DIR` variable near the to
 6. Mount Google Drive and run the **LoRA fine-tuning** section (Qwen2.5-3B).
 7. In a fresh runtime, run the **QLoRA fine-tuning** section (DeepSeek-R1-Distill-7B) — keeping this separate from the LoRA run avoids unnecessary VRAM pressure from having two large models loaded at once.
 8. Run the **comparison** section, once with `ADAPTER_TYPE = "lora"` and once with `ADAPTER_TYPE = "qlora"`, to generate before/after outputs for each.
-9. (Optional) Run the **demo server** cell, copy the printed ngrok URL, and open `index.html` in your browser to compare both models live (see [Live demo](#live-demo-side-by-side-chat-ui)).
+9. (Optional) Run the **demo server** cell, copy the printed ngrok URL, and open `index.html` in your browser to compare both models live (see [Live demo]([#live-demo-side-by-side-chat-ui](https://youtu.be/GCIZ5NlJwhY?si=ZiSj1L2A0gNnFUB0))).
 
 Both trained adapters are saved to Google Drive as lightweight LoRA adapter files (a few hundred MB), not merged full models, at:
 
